@@ -1,0 +1,10 @@
+{
+  "name": "proofpoint",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ProofPoint — Report. Resolve. Verify.",
+  "scripts": {
+    "dev": "python3 -m http.server 8080",
+    "start": "python3 -m http.server 8080"
+  }
+}

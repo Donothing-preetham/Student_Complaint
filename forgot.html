@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reset password · ProofPoint</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="auth-page" data-auth="forgot">
+  <aside class="auth-brand">
+    <a class="brand" href="index.html">
+      <span class="brand-mark"><svg class="ic"><use href="assets/icons.svg#i-shield"></use></svg></span>
+      ProofPoint
+    </a>
+    <div class="auth-quote">
+      <h2>Get back to<br>your complaints.</h2>
+      <p>We will email you a secure link from Firebase Authentication. It expires automatically.</p>
+    </div>
+    <div class="foot">Report. Resolve. Verify.</div>
+  </aside>
+
+  <main class="auth-main">
+    <a class="auth-back" href="index.html"><svg class="ic"><use href="assets/icons.svg#i-arrow-left"></use></svg> Back to site</a>
+    <div class="auth-card">
+      <div class="config-slot" id="config-slot"></div>
+      <div id="forgot-view">
+        <h1>Reset password</h1>
+        <p class="sub">Enter the email you use for ProofPoint.</p>
+        <form id="forgot-form" novalidate>
+          <div class="field">
+            <label for="email">Email address</label>
+            <div class="input-icon">
+              <svg class="ic"><use href="assets/icons.svg#i-mail"></use></svg>
+              <input class="input" type="email" id="email" name="email" autocomplete="email" placeholder="you@bmsit.in" required>
+            </div>
+            <span class="error-text" hidden></span>
+          </div>
+          <p class="alert alert-danger" id="forgot-error" hidden></p>
+          <button class="btn btn-block btn-lg" type="submit" id="forgot-submit">Send reset link</button>
+        </form>
+        <p class="switch"><a href="login.html">Back to sign in</a></p>
+      </div>
+      <div id="forgot-done" hidden>
+        <h1>Check your inbox</h1>
+        <p class="sub">If an account exists for <strong id="sent-to"></strong>, a reset link is on its way. Check spam if it does not arrive within a few minutes.</p>
+        <a class="btn btn-block btn-lg" href="login.html">Back to sign in</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-init.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/auth-pages.js"></script>
+</body>
+</html>

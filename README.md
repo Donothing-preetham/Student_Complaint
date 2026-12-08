@@ -67,3 +67,4 @@ The verification rule lives in `firestore.rules`. Staff and admins cannot set `V
 
 Known trade-off: notification and history writes happen client-side in the same batch as the complaint change. A signed-in user could add noise, but cannot read other users' data or forge a verification. Cloud Functions are the production upgrade path.
 # Student_Complaint
+# Student_Complaint

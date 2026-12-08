@@ -1,0 +1,239 @@
+rules_version = '2';
+
+// ProofPoint — Firestore security rules.
+//
+// The invariant that matters: only the student who filed a complaint can move
+// it to VERIFIED_RESOLVED or REOPENED, and only from AWAITING_CONFIRMATION.
+// Staff submit evidence; admins route work. Neither can close a complaint.
+//
+// If you change the administrator email, change it here AND in
+// js/firebase-config.js (window.ADMIN_EMAIL).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function callerEmail() {
+      return signedIn() ? request.auth.token.email.lower() : '';
+    }
+
+    function selfDoc() {
+      return /databases/$(database)/documents/users/$(uid());
+    }
+
+    function callerRole() {
+      return signedIn() ? get(selfDoc()).data.role : '';
+    }
+
+    function isAdmin() {
+      return signedIn() && callerRole() == 'admin';
+    }
+
+    function isStaff() {
+      return signedIn() && callerRole() == 'staff';
+    }
+
+    function isStudent() {
+      return signedIn() && callerRole() == 'student';
+    }
+
+    function bootstrapAdminEmail() {
+      return 'admin@bmsit.in';
+    }
+
+    // ------------------------------------------------------------------
+    // users
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow read: if signedIn() && (uid() == userId || isAdmin());
+
+      allow create: if signedIn()
+        && uid() == userId
+        && request.resource.data.email.lower() == callerEmail()
+        && (
+          request.resource.data.role == 'student'
+          || (request.resource.data.role == 'admin' && callerEmail() == bootstrapAdminEmail())
+          || (
+            request.resource.data.role == 'staff'
+            && exists(/databases/$(database)/documents/staffInvites/$(callerEmail()))
+          )
+        );
+
+      // Admins may change roles. A user may edit their own profile while the
+      // email and role stay the same, unless an admin-created invite exists
+      // for their verified email (the one-time staff promotion).
+      allow update: if signedIn() && (
+        isAdmin()
+        || (
+          // The configured administrator account always resolves to admin,
+          // even if a student document was created for it first.
+          uid() == userId
+          && callerEmail() == bootstrapAdminEmail()
+          && request.resource.data.email == resource.data.email
+          && request.resource.data.role == 'admin'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'updatedAt'])
+        )
+        || (
+          uid() == userId
+          && request.resource.data.email == resource.data.email
+          && (
+            request.resource.data.role == resource.data.role
+            || (
+              request.resource.data.role == 'staff'
+              && exists(/databases/$(database)/documents/staffInvites/$(callerEmail()))
+            )
+          )
+        )
+      );
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // staffInvites — created by admins, consumed by the invited email
+    // ------------------------------------------------------------------
+    match /staffInvites/{inviteEmail} {
+      allow read: if signedIn() && (isAdmin() || callerEmail() == inviteEmail);
+      allow create, update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && callerEmail() == inviteEmail);
+    }
+
+    // ------------------------------------------------------------------
+    // departments — any signed-in user can list them
+    // ------------------------------------------------------------------
+    match /departments/{departmentId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // complaints
+    // ------------------------------------------------------------------
+    match /complaints/{complaintId} {
+      function before() { return resource.data; }
+      function after() { return request.resource.data; }
+
+      allow read: if signedIn() && (
+        isAdmin()
+        || before().studentId == uid()
+        || (isStaff() && before().assignedStaffId == uid())
+      );
+
+      allow create: if isStudent()
+        && after().studentId == uid()
+        && after().status == 'SUBMITTED'
+        && after().title is string
+        && after().title.size() >= 8
+        && after().description is string
+        && after().description.size() >= 20
+        && after().photos is list
+        && after().photos.size() >= 1
+        && after().photos.size() <= 3
+        && after().reopenedCount == 0
+        && after().resolution == null
+        && after().rejection == null
+        && after().assignedStaffId == null
+        && after().departmentId == null;
+
+      allow update: if signedIn()
+        && after().studentId == before().studentId
+        && after().createdAt == before().createdAt
+        && (
+          (
+            // Admins route work, but can never set VERIFIED_RESOLVED.
+            isAdmin()
+            && after().diff(before()).affectedKeys().hasOnly([
+              'status', 'departmentId', 'departmentName',
+              'assignedStaffId', 'assignedStaffName', 'updatedAt'
+            ])
+            && (
+              after().status == before().status
+              || (
+                before().status in ['SUBMITTED', 'REOPENED']
+                && after().status == 'ASSIGNED'
+              )
+            )
+          )
+          || (
+            // Assigned staff move work forward and submit evidence.
+            isStaff()
+            && before().assignedStaffId == uid()
+            && after().diff(before()).affectedKeys().hasOnly([
+              'status', 'progress', 'resolution', 'updatedAt'
+            ])
+            && (
+              (before().status == 'ASSIGNED' && after().status == 'IN_PROGRESS')
+              || (before().status == 'REOPENED' && after().status == 'IN_PROGRESS')
+              || (before().status == 'IN_PROGRESS' && after().status == 'IN_PROGRESS')
+              || (
+                before().status == 'IN_PROGRESS'
+                && after().status == 'AWAITING_CONFIRMATION'
+                && after().resolution.description.size() >= 10
+                && after().resolution.photos.size() >= 1
+                && after().resolution.photos.size() <= 3
+              )
+            )
+          )
+          || (
+            // The reporting student, and only them, closes or reopens it.
+            isStudent()
+            && before().studentId == uid()
+            && before().status == 'AWAITING_CONFIRMATION'
+            && after().diff(before()).affectedKeys().hasOnly([
+              'status', 'verifiedAt', 'rejection', 'reopenedCount', 'updatedAt'
+            ])
+            && (
+              (
+                after().status == 'VERIFIED_RESOLVED'
+                && after().diff(before()).affectedKeys().hasOnly(['status', 'verifiedAt', 'rejection', 'updatedAt'])
+              )
+              || (
+                after().status == 'REOPENED'
+                && after().diff(before()).affectedKeys().hasOnly(['status', 'reopenedCount', 'rejection', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // complaintHistory — append-only audit trail
+    // ------------------------------------------------------------------
+    match /complaintHistory/{entryId} {
+      function complaintData() {
+        return get(/databases/$(database)/documents/complaints/$(resource.data.complaintId)).data;
+      }
+
+      allow read: if signedIn() && (
+        isAdmin()
+        || complaintData().studentId == uid()
+        || (isStaff() && complaintData().assignedStaffId == uid())
+      );
+
+      allow create: if signedIn()
+        && request.resource.data.actorId == uid()
+        && request.resource.data.complaintId is string;
+
+      allow update, delete: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // notifications — own inbox only; actions create them for the next actor
+    // ------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow read: if signedIn() && resource.data.userId == uid();
+      allow create: if signedIn();
+      allow update: if signedIn() && resource.data.userId == uid();
+      allow delete: if false;
+    }
+  }
+}

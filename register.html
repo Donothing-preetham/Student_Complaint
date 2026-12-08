@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account · ProofPoint</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="auth-page" data-auth="register">
+  <aside class="auth-brand">
+    <a class="brand" href="index.html">
+      <span class="brand-mark"><svg class="ic"><use href="assets/icons.svg#i-shield"></use></svg></span>
+      ProofPoint
+    </a>
+    <div class="auth-quote">
+      <h2>Report it once.<br>See it through.</h2>
+      <p>Your complaint stays yours until you confirm the problem is actually fixed. No silent closures.</p>
+      <div class="steps-mini">
+        <div class="sm-row"><span class="sm-dot"></span> Submit with photographs in under a minute</div>
+        <div class="sm-row"><span class="sm-dot"></span> Track every department action</div>
+        <div class="sm-row"><span class="sm-dot"></span> Reopen a complaint that was not fixed</div>
+      </div>
+    </div>
+    <div class="foot">Report. Resolve. Verify.</div>
+  </aside>
+
+  <main class="auth-main">
+    <a class="auth-back" href="index.html"><svg class="ic"><use href="assets/icons.svg#i-arrow-left"></use></svg> Back to site</a>
+    <div class="auth-card">
+      <div class="config-slot" id="config-slot"></div>
+      <h1>Create your account</h1>
+      <p class="sub">Students register here. Invited staff should register with the exact email their administrator added.</p>
+
+      <div class="auth-note">
+        <svg class="ic"><use href="assets/icons.svg#i-info"></use></svg>
+        <span>Administrator accounts are created by the college, not through this form.</span>
+      </div>
+
+      <form id="register-form" novalidate>
+        <div class="field">
+          <label for="name">Full name</label>
+          <input class="input" type="text" id="name" name="name" autocomplete="name" placeholder="Aarav Sharma" required>
+          <span class="error-text" hidden></span>
+        </div>
+        <div class="field">
+          <label for="email">College email</label>
+          <div class="input-icon">
+            <svg class="ic"><use href="assets/icons.svg#i-mail"></use></svg>
+            <input class="input" type="email" id="email" name="email" autocomplete="email" placeholder="you@bmsit.in" required>
+          </div>
+          <span class="error-text" hidden></span>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="studentId">Student ID <span class="hint">(optional)</span></label>
+            <input class="input" type="text" id="studentId" name="studentId" placeholder="1BM22CS001">
+          </div>
+          <div class="field">
+            <label for="phone">Phone <span class="hint">(optional)</span></label>
+            <input class="input" type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+91 98765 43210">
+          </div>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-icon">
+            <svg class="ic"><use href="assets/icons.svg#i-lock"></use></svg>
+            <input class="input" type="password" id="password" name="password" autocomplete="new-password" placeholder="At least 6 characters" required>
+          </div>
+          <span class="error-text" hidden></span>
+        </div>
+        <div class="field">
+          <label for="confirm">Confirm password</label>
+          <input class="input" type="password" id="confirm" name="confirm" autocomplete="new-password" placeholder="Repeat your password" required>
+          <span class="error-text" hidden></span>
+        </div>
+        <p class="alert alert-danger" id="register-error" hidden></p>
+        <button class="btn btn-block btn-lg" type="submit" id="register-submit">Create account</button>
+      </form>
+
+      <p class="switch">Already have an account? <a href="login.html">Sign in</a></p>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-init.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/auth-pages.js"></script>
+</body>
+</html>

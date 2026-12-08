@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · ProofPoint</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="shell" id="shell">
+    <aside class="sidebar">
+      <a class="brand" href="index.html">
+        <span class="brand-mark"><svg class="ic"><use href="assets/icons.svg#i-shield"></use></svg></span>
+        ProofPoint
+      </a>
+      <div class="role-chip" id="role-chip">
+        <span class="avatar" id="role-avatar">?</span>
+        <span class="who" id="role-who">Loading…<small id="role-kind"></small></span>
+      </div>
+      <div class="nav-section">Workspace</div>
+      <nav class="snav" id="main-nav"></nav>
+      <div class="sidebar-foot">
+        <a href="index.html"><svg class="ic"><use href="assets/icons.svg#i-arrow-left"></use></svg> Back to site</a>
+        <button type="button" id="sign-out"><svg class="ic"><use href="assets/icons.svg#i-logout"></use></svg> Sign out</button>
+      </div>
+    </aside>
+
+    <div class="nav-scrim" id="nav-scrim"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open navigation">
+          <svg class="ic"><use href="assets/icons.svg#i-menu"></use></svg>
+        </button>
+        <div>
+          <div class="tb-title" id="tb-title">Dashboard</div>
+          <div class="tb-sub" id="tb-sub">ProofPoint</div>
+        </div>
+        <div class="spacer"></div>
+        <a class="icon-btn" href="#notifications" id="notif-link" aria-label="Notifications">
+          <svg class="ic"><use href="assets/icons.svg#i-bell"></use></svg>
+          <span class="badge-dot" id="notif-count" hidden></span>
+        </a>
+        <a class="icon-btn" href="#profile" id="top-avatar" aria-label="Your profile" style="font-family:var(--font-display);font-weight:700;font-size:11px;color:var(--forest-900)">—</a>
+      </header>
+
+      <main class="content" id="view">
+        <div class="page-loader"><span class="spinner"></span></div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-init.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

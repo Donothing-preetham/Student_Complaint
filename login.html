@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · ProofPoint</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="auth-page" data-auth="login">
+  <aside class="auth-brand">
+    <a class="brand" href="index.html">
+      <span class="brand-mark"><svg class="ic"><use href="assets/icons.svg#i-shield"></use></svg></span>
+      ProofPoint
+    </a>
+    <div class="auth-quote">
+      <h2>Your Voice.<br>Your Campus.<br>Your Change.</h2>
+      <p>Report an issue, follow the repair in real time, and verify the evidence before the complaint can close.</p>
+      <div class="steps-mini">
+        <div class="sm-row"><span class="sm-dot"></span> Photographs from the student</div>
+        <div class="sm-row"><span class="sm-dot"></span> Photographs from the staff after the fix</div>
+        <div class="sm-row"><span class="sm-dot"></span> Your confirmation — nobody else can close it</div>
+      </div>
+    </div>
+    <div class="foot">Report. Resolve. Verify.</div>
+  </aside>
+
+  <main class="auth-main">
+    <a class="auth-back" href="index.html"><svg class="ic"><use href="assets/icons.svg#i-arrow-left"></use></svg> Back to site</a>
+    <div class="auth-card">
+      <div class="config-slot" id="config-slot"></div>
+      <h1>Welcome back</h1>
+      <p class="sub" id="login-sub">Sign in to submit, track and verify your complaints.</p>
+
+      <div class="auth-tabs" role="tablist" aria-label="Account type">
+        <button type="button" data-role="student" class="active">Student</button>
+        <button type="button" data-role="staff">Staff</button>
+        <button type="button" data-role="admin">Admin</button>
+      </div>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="email">Email address</label>
+          <div class="input-icon">
+            <svg class="ic"><use href="assets/icons.svg#i-mail"></use></svg>
+            <input class="input" type="email" id="email" name="email" autocomplete="email" placeholder="you@bmsit.in" required>
+          </div>
+          <span class="error-text" hidden></span>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <div class="input-icon">
+            <svg class="ic"><use href="assets/icons.svg#i-lock"></use></svg>
+            <input class="input" type="password" id="password" name="password" autocomplete="current-password" placeholder="••••••••" required>
+          </div>
+          <span class="error-text" hidden></span>
+        </div>
+        <div class="row-between" style="margin-bottom:16px">
+          <label class="checkbox"><input type="checkbox" id="show-password"> Show password</label>
+          <a class="small strong" href="forgot.html" style="color:var(--sage-700)">Forgot password?</a>
+        </div>
+        <p class="alert alert-danger" id="login-error" hidden></p>
+        <button class="btn btn-block btn-lg" type="submit" id="login-submit">Sign in</button>
+      </form>
+
+      <p class="switch" id="login-switch">New to ProofPoint? <a href="register.html">Create a student account</a></p>
+      <p class="hint center" style="margin-top:14px" id="login-hint">Administrators and invited staff sign in with the account created for them.</p>
+    </div>
+  </main>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/firebase-init.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/auth-pages.js"></script>
+</body>
+</html>
