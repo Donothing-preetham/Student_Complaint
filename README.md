@@ -7,8 +7,6 @@ A college complaint platform where the student who reported the problem decides 
 ## Run it
 
 1. Double-click **`start.command`** (macOS), or run **`npm run dev`**, then open **http://localhost:8080**.
-2. Paste your Firebase web config into **`js/firebase-config.js`**.
-3. Follow **`SETUP.md`** for Authentication, Firestore, rules, indexes and the admin account.
 
 The landing page works before Firebase is configured. Dashboards need the setup.
 
