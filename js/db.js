@@ -40,32 +40,12 @@ window.PP = window.PP || {};
     var email = String(user.email || '').toLowerCase();
     var ref = db().collection('users').doc(user.uid);
     var snap = await ref.get();
-    var inviteSnap = null;
-
-    if (!snap.exists || (snap.exists && snap.data().role === 'student')) {
-      inviteSnap = await db().collection('staffInvites').doc(email).get().catch(function () { return null; });
-    }
-    var invite = inviteSnap && inviteSnap.exists ? Object.assign({ id: inviteSnap.id }, inviteSnap.data()) : null;
 
     if (snap.exists) {
       var existing = mapDoc(snap.id, snap.data());
       if (existing.role !== 'admin' && email === PP.adminEmail) {
         await ref.update({ role: 'admin', updatedAt: ts() });
         existing.role = 'admin';
-      } else if (existing.role === 'student' && invite) {
-        var claim = db().batch();
-        claim.update(ref, {
-          role: 'staff',
-          departmentId: invite.departmentId || null,
-          departmentName: invite.departmentName || null,
-          updatedAt: ts(),
-        });
-        claim.delete(db().collection('staffInvites').doc(email));
-        await claim.commit();
-        existing.role = 'staff';
-        existing.departmentId = invite.departmentId || null;
-        existing.departmentName = invite.departmentName || null;
-        PP.toast('Welcome to the ' + (invite.departmentName || 'staff') + ' team.');
       }
       PP.currentProfile = existing;
       return existing;
@@ -86,20 +66,9 @@ window.PP = window.PP || {};
     if (email === PP.adminEmail) {
       payload.role = 'admin';
       payload.name = 'Campus Administrator';
-      await ref.set(payload);
-    } else if (invite) {
-      payload.role = 'staff';
-      payload.name = invite.name || payload.name;
-      payload.departmentId = invite.departmentId || null;
-      payload.departmentName = invite.departmentName || null;
-      var staffBatch = db().batch();
-      staffBatch.set(ref, payload);
-      staffBatch.delete(db().collection('staffInvites').doc(email));
-      await staffBatch.commit();
-      PP.toast('Your staff invite was accepted.');
-    } else {
-      await ref.set(payload);
     }
+
+    await ref.set(payload);
 
     var profile = Object.assign({ id: user.uid, createdAt: new Date() }, payload);
     PP.currentProfile = profile;
@@ -159,10 +128,6 @@ window.PP = window.PP || {};
     return subscribe(db().collection('complaints').where('studentId', '==', uid).orderBy('createdAt', 'desc'), cb, onError);
   };
 
-  PP.subscribeAssignedComplaints = function (uid, cb, onError) {
-    return subscribe(db().collection('complaints').where('assignedStaffId', '==', uid).orderBy('createdAt', 'desc'), cb, onError);
-  };
-
   PP.subscribeAllComplaints = function (cb, onError) {
     return subscribe(db().collection('complaints').orderBy('createdAt', 'desc'), cb, onError);
   };
@@ -186,14 +151,6 @@ window.PP = window.PP || {};
 
   PP.subscribeDepartments = function (cb, onError) {
     return subscribe(db().collection('departments').orderBy('name', 'asc'), cb, onError);
-  };
-
-  PP.subscribeStaff = function (cb, onError) {
-    return subscribe(db().collection('users').where('role', '==', 'staff'), cb, onError);
-  };
-
-  PP.subscribeInvites = function (cb, onError) {
-    return subscribe(db().collection('staffInvites').orderBy('createdAt', 'desc'), cb, onError);
   };
 
   /* ------------------------------------------------------------ history + notifications */
@@ -321,8 +278,6 @@ window.PP = window.PP || {};
       studentNo: profile.studentId || '',
       departmentId: null,
       departmentName: null,
-      assignedStaffId: null,
-      assignedStaffName: null,
       progress: 0,
       resolution: null,
       rejection: null,
@@ -336,21 +291,17 @@ window.PP = window.PP || {};
     return ref.id;
   };
 
-  PP.assignComplaint = async function (complaint, department, staff, actor, note) {
+  PP.assignComplaint = async function (complaint, department, actor, note) {
     var nextStatus = complaint.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'ASSIGNED';
     var batch = db().batch();
     batch.update(db().collection('complaints').doc(complaint.id), {
       status: nextStatus,
       departmentId: department.id,
       departmentName: department.name,
-      assignedStaffId: staff.id,
-      assignedStaffName: staff.name,
       updatedAt: ts(),
     });
-    addHistory(batch, complaint.id, complaint.assignedStaffId ? 'Reassigned' : 'Assigned to department',
-      note || department.name + ' · ' + staff.name, nextStatus, actor);
-    addNotification(batch, staff.id, 'New complaint assigned',
-      complaint.ticketId + ' · ' + complaint.title, complaint.id, 'assignment');
+    addHistory(batch, complaint.id, complaint.departmentId ? 'Department reassigned' : 'Assigned to department',
+      note || department.name, nextStatus, actor);
     await batch.commit();
   };
 
@@ -361,7 +312,7 @@ window.PP = window.PP || {};
       progress: Math.max(complaint.progress || 0, 10),
       updatedAt: ts(),
     });
-    addHistory(batch, complaint.id, 'Work started', 'Staff began working on this issue.', 'IN_PROGRESS', actor);
+    addHistory(batch, complaint.id, 'Work started', 'The department began working on this issue.', 'IN_PROGRESS', actor);
     addNotification(batch, complaint.studentId, 'Work started on ' + complaint.ticketId,
       'Your complaint is now in progress.', complaint.id, 'progress');
     await batch.commit();
@@ -400,7 +351,7 @@ window.PP = window.PP || {};
       updatedAt: ts(),
     });
     addHistory(batch, complaint.id, 'Resolution evidence submitted',
-      'Staff uploaded proof of the fix. Waiting for the student to confirm.', 'AWAITING_CONFIRMATION', actor);
+      'The fixing department uploaded proof. Waiting for the student to confirm.', 'AWAITING_CONFIRMATION', actor);
     addNotification(batch, complaint.studentId, 'Please verify the fix for ' + complaint.ticketId,
       'Compare the before and after photos, then confirm or reopen.', complaint.id, 'verification');
     await batch.commit();
@@ -416,10 +367,6 @@ window.PP = window.PP || {};
     });
     addHistory(batch, complaint.id, 'Student confirmed the fix',
       'The reporting student verified the resolution. Complaint closed.', 'VERIFIED_RESOLVED', actor);
-    if (complaint.assignedStaffId) {
-      addNotification(batch, complaint.assignedStaffId, 'Fix verified for ' + complaint.ticketId,
-        'The student confirmed the problem is resolved.', complaint.id, 'verified');
-    }
     await batch.commit();
   };
 
@@ -438,10 +385,6 @@ window.PP = window.PP || {};
     });
     addHistory(batch, complaint.id, 'Resolution rejected — complaint reopened',
       reason, 'REOPENED', actor);
-    if (complaint.assignedStaffId) {
-      addNotification(batch, complaint.assignedStaffId, 'Complaint reopened: ' + complaint.ticketId,
-        'The student said the problem is not fixed. Please revisit the work.', complaint.id, 'reopened');
-    }
     await batch.commit();
   };
 
@@ -488,40 +431,10 @@ window.PP = window.PP || {};
     await batch.commit();
   };
 
-  /* ------------------------------------------------------------ staff + access */
-
-  PP.inviteStaff = async function (values, actor) {
-    var email = String(values.email || '').trim().toLowerCase();
-    await db().collection('staffInvites').doc(email).set({
-      email: email,
-      name: values.name,
-      departmentId: values.departmentId || null,
-      departmentName: values.departmentName || null,
-      invitedBy: actor.id,
-      createdAt: ts(),
-    });
-  };
-
-  PP.deleteInvite = function (email) {
-    return db().collection('staffInvites').doc(String(email).toLowerCase()).delete();
-  };
+  /* ------------------------------------------------------------ access */
 
   PP.setUserRole = function (userId, role) {
     return db().collection('users').doc(userId).update({ role: role, updatedAt: ts() });
-  };
-
-  PP.setStaffDepartment = function (userId, department) {
-    return db().collection('users').doc(userId).update({
-      departmentId: department ? department.id : null,
-      departmentName: department ? department.name : null,
-      updatedAt: ts(),
-    });
-  };
-
-  PP.listUsersByRole = function (role) {
-    return db().collection('users').where('role', '==', role).get().then(function (snap) {
-      return snap.docs.map(function (doc) { return mapDoc(doc.id, doc.data()); });
-    });
   };
 
   PP.stamp = nowIso;

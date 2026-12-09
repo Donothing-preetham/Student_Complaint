@@ -4,10 +4,8 @@ rules_version = '2';
 //
 // The invariant that matters: only the student who filed a complaint can move
 // it to VERIFIED_RESOLVED or REOPENED, and only from AWAITING_CONFIRMATION.
-// Staff submit evidence; admins route work. Neither can close a complaint.
-//
-// If you change the administrator email, change it here AND in
-// js/firebase-config.js (window.ADMIN_EMAIL).
+// Administrators route work and submit resolution evidence; they can never
+// close a complaint.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -36,10 +34,6 @@ service cloud.firestore {
       return signedIn() && callerRole() == 'admin';
     }
 
-    function isStaff() {
-      return signedIn() && callerRole() == 'staff';
-    }
-
     function isStudent() {
       return signedIn() && callerRole() == 'student';
     }
@@ -60,20 +54,17 @@ service cloud.firestore {
         && (
           request.resource.data.role == 'student'
           || (request.resource.data.role == 'admin' && callerEmail() == bootstrapAdminEmail())
-          || (
-            request.resource.data.role == 'staff'
-            && exists(/databases/$(database)/documents/staffInvites/$(callerEmail()))
-          )
         );
 
       // Admins may change roles. A user may edit their own profile while the
-      // email and role stay the same, unless an admin-created invite exists
-      // for their verified email (the one-time staff promotion).
+      // email and role stay the same. The configured administrator account
+      // always resolves to admin, even if a student record existed first.
       allow update: if signedIn() && (
-        isAdmin()
+        (
+          isAdmin()
+          && request.resource.data.role in ['student', 'admin']
+        )
         || (
-          // The configured administrator account always resolves to admin,
-          // even if a student document was created for it first.
           uid() == userId
           && callerEmail() == bootstrapAdminEmail()
           && request.resource.data.email == resource.data.email
@@ -83,26 +74,11 @@ service cloud.firestore {
         || (
           uid() == userId
           && request.resource.data.email == resource.data.email
-          && (
-            request.resource.data.role == resource.data.role
-            || (
-              request.resource.data.role == 'staff'
-              && exists(/databases/$(database)/documents/staffInvites/$(callerEmail()))
-            )
-          )
+          && request.resource.data.role == resource.data.role
         )
       );
 
       allow delete: if false;
-    }
-
-    // ------------------------------------------------------------------
-    // staffInvites — created by admins, consumed by the invited email
-    // ------------------------------------------------------------------
-    match /staffInvites/{inviteEmail} {
-      allow read: if signedIn() && (isAdmin() || callerEmail() == inviteEmail);
-      allow create, update: if isAdmin();
-      allow delete: if isAdmin() || (signedIn() && callerEmail() == inviteEmail);
     }
 
     // ------------------------------------------------------------------
@@ -123,7 +99,6 @@ service cloud.firestore {
       allow read: if signedIn() && (
         isAdmin()
         || before().studentId == uid()
-        || (isStaff() && before().assignedStaffId == uid())
       );
 
       allow create: if isStudent()
@@ -139,7 +114,6 @@ service cloud.firestore {
         && after().reopenedCount == 0
         && after().resolution == null
         && after().rejection == null
-        && after().assignedStaffId == null
         && after().departmentId == null;
 
       allow update: if signedIn()
@@ -147,37 +121,42 @@ service cloud.firestore {
         && after().createdAt == before().createdAt
         && (
           (
-            // Admins route work, but can never set VERIFIED_RESOLVED.
+            // Admins route work and submit evidence, but can never set
+            // VERIFIED_RESOLVED or REOPENED.
             isAdmin()
-            && after().diff(before()).affectedKeys().hasOnly([
-              'status', 'departmentId', 'departmentName',
-              'assignedStaffId', 'assignedStaffName', 'updatedAt'
-            ])
             && (
-              after().status == before().status
-              || (
+              (
                 before().status in ['SUBMITTED', 'REOPENED']
                 && after().status == 'ASSIGNED'
+                && after().departmentId is string
+                && after().departmentName is string
+                && after().diff(before()).affectedKeys().hasOnly([
+                  'status', 'departmentId', 'departmentName', 'updatedAt'
+                ])
               )
-            )
-          )
-          || (
-            // Assigned staff move work forward and submit evidence.
-            isStaff()
-            && before().assignedStaffId == uid()
-            && after().diff(before()).affectedKeys().hasOnly([
-              'status', 'progress', 'resolution', 'updatedAt'
-            ])
-            && (
-              (before().status == 'ASSIGNED' && after().status == 'IN_PROGRESS')
-              || (before().status == 'REOPENED' && after().status == 'IN_PROGRESS')
-              || (before().status == 'IN_PROGRESS' && after().status == 'IN_PROGRESS')
+              || (
+                before().status in ['ASSIGNED', 'REOPENED']
+                && after().status == 'IN_PROGRESS'
+                && after().diff(before()).affectedKeys().hasOnly([
+                  'status', 'progress', 'updatedAt'
+                ])
+              )
+              || (
+                before().status == 'IN_PROGRESS'
+                && after().status == 'IN_PROGRESS'
+                && after().diff(before()).affectedKeys().hasOnly([
+                  'status', 'departmentId', 'departmentName', 'progress', 'updatedAt'
+                ])
+              )
               || (
                 before().status == 'IN_PROGRESS'
                 && after().status == 'AWAITING_CONFIRMATION'
                 && after().resolution.description.size() >= 10
                 && after().resolution.photos.size() >= 1
                 && after().resolution.photos.size() <= 3
+                && after().diff(before()).affectedKeys().hasOnly([
+                  'status', 'progress', 'resolution', 'updatedAt'
+                ])
               )
             )
           )
@@ -216,7 +195,6 @@ service cloud.firestore {
       allow read: if signedIn() && (
         isAdmin()
         || complaintData().studentId == uid()
-        || (isStaff() && complaintData().assignedStaffId == uid())
       );
 
       allow create: if signedIn()

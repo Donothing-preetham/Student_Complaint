@@ -32,7 +32,7 @@
 
   if (page === 'login') {
     var params = new URLSearchParams(location.search);
-    var role = ['student', 'staff', 'admin'].indexOf(params.get('role')) !== -1 ? params.get('role') : 'student';
+    var role = ['student', 'admin'].indexOf(params.get('role')) !== -1 ? params.get('role') : 'student';
     var tabs = document.querySelectorAll('.auth-tabs [data-role]');
     var subtitle = document.getElementById('login-sub');
     var hint = document.getElementById('login-hint');
@@ -40,8 +40,7 @@
     var submitting = false;
 
     var copy = {
-      student: ['Sign in to submit, track and verify your complaints.', 'Administrators and invited staff sign in with the account created for them.'],
-      staff: ['Sign in to work on the complaints assigned to your department.', 'Staff accounts are created when you accept an administrator invite.'],
+      student: ['Sign in to submit, track and verify your complaints.', 'Administrators sign in with the account created for them.'],
       admin: ['Administrator access for routing complaints and monitoring the campus.', 'Administrator accounts can only be created by the college.'],
     };
 
@@ -55,9 +54,6 @@
       hint.textContent = copy[next][1];
       if (next === 'admin') {
         switchText.hidden = true;
-      } else if (next === 'staff') {
-        switchText.hidden = false;
-        switchText.innerHTML = 'Invited to join staff? <a href="register.html">Create an account with your invited email</a>';
       } else {
         switchText.hidden = false;
         switchText.innerHTML = 'New to ProofPoint? <a href="register.html">Create a student account</a>';
@@ -102,9 +98,9 @@
           await PP.signOut();
           throw new Error('This account does not have administrator access.');
         }
-        if (role === 'staff' && result.profile.role !== 'staff') {
+        if (result.profile.role !== 'student' && result.profile.role !== 'admin') {
           await PP.signOut();
-          throw new Error('This account is not registered as staff. Ask an administrator for an invite.');
+          throw new Error('This account no longer has access. Staff sign-in has been removed — contact the campus administrator.');
         }
         location.replace('dashboard.html');
       } catch (error) {

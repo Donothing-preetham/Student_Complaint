@@ -76,7 +76,7 @@ window.PP = window.PP || {};
   };
 
   PP.roleLabel = function (role) {
-    return { student: 'Student', staff: 'Staff', admin: 'Administrator' }[role] || role;
+    return { student: 'Student', admin: 'Administrator' }[role] || role;
   };
 
   PP.friendlyError = function (error) {
@@ -279,7 +279,6 @@ window.PP = window.PP || {};
     items.forEach(function (item) { observer.observe(item); });
   };
 
-  PP.isStaff = function (profile) { return profile && profile.role === 'staff'; };
   PP.isAdmin = function (profile) { return profile && profile.role === 'admin'; };
   PP.isStudent = function (profile) { return profile && profile.role === 'student'; };
 })();

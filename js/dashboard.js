@@ -19,7 +19,6 @@
       ['overview', 'Overview', 'layers'],
       ['submit', 'Submit complaint', 'plus'],
       ['complaints', 'My complaints', 'file'],
-      ['track', 'Track complaints', 'activity'],
       ['notifications', 'Notifications', 'bell'],
       ['profile', 'Profile', 'user'],
     ],
@@ -27,13 +26,7 @@
       ['overview', 'Overview', 'layers'],
       ['complaints', 'All complaints', 'file'],
       ['departments', 'Departments', 'building'],
-      ['staff', 'Staff & access', 'users'],
       ['analytics', 'Analytics & reports', 'chart'],
-      ['notifications', 'Notifications', 'bell'],
-    ],
-    staff: [
-      ['overview', 'Overview', 'layers'],
-      ['assigned', 'Assigned work', 'wrench'],
       ['notifications', 'Notifications', 'bell'],
     ],
   };
@@ -42,13 +35,10 @@
     overview: 'Overview',
     submit: 'Submit a complaint',
     complaints: 'Complaints',
-    track: 'Track complaints',
     notifications: 'Notifications',
     profile: 'Your profile',
     departments: 'Departments',
-    staff: 'Staff & access',
     analytics: 'Analytics & reports',
-    assigned: 'Assigned work',
     complaint: 'Complaint detail',
   };
 
@@ -123,14 +113,14 @@
   }
 
   function markActive(name) {
-    var target = name === 'complaint' ? (state.profile.role === 'staff' ? 'assigned' : 'complaints') : name;
+    var target = name === 'complaint' ? 'complaints' : name;
     navEl.querySelectorAll('a').forEach(function (link) {
       link.classList.toggle('active', link.dataset.route === target);
     });
   }
 
   function listHash() {
-    return state.profile.role === 'staff' ? '#assigned' : '#complaints';
+    return '#complaints';
   }
 
   /* ------------------------------------------------------------ boot + chrome */
@@ -174,6 +164,10 @@
   });
 
   function start(profile) {
+    if (profile.role !== 'student' && profile.role !== 'admin') {
+      PP.signOut().then(function () { location.replace('login.html'); });
+      return;
+    }
     state.profile = profile;
     document.getElementById('role-avatar').textContent = PP.initials(profile.name);
     document.getElementById('role-who').innerHTML = esc(profile.name) + '<small>' + esc(PP.roleLabel(profile.role)) + (profile.departmentName ? ' · ' + esc(profile.departmentName) : '') + '</small>';
@@ -219,11 +213,10 @@
     markActive(routeState.name);
 
     var role = state.profile.role;
-    var staffOnly = routeState.name === 'assigned';
-    var studentOnly = routeState.name === 'submit' || routeState.name === 'track';
-    var adminOnly = ['departments', 'staff', 'analytics'].indexOf(routeState.name) !== -1;
+    var studentOnly = routeState.name === 'submit';
+    var adminOnly = ['departments', 'analytics'].indexOf(routeState.name) !== -1;
 
-    if ((staffOnly && role !== 'staff') || (studentOnly && role !== 'student') || (adminOnly && role !== 'admin')) {
+    if ((studentOnly && role !== 'student') || (adminOnly && role !== 'admin')) {
       location.hash = '#overview';
       return;
     }
@@ -232,13 +225,10 @@
     if (routeState.name === 'overview') return viewOverview();
     if (routeState.name === 'submit') return viewSubmit();
     if (routeState.name === 'complaints') return state.profile.role === 'admin' ? viewAllComplaints() : viewMyComplaints();
-    if (routeState.name === 'track') return viewTrack();
     if (routeState.name === 'notifications') return viewNotifications();
     if (routeState.name === 'profile') return viewProfile();
     if (routeState.name === 'departments') return viewDepartments();
-    if (routeState.name === 'staff') return viewStaff();
     if (routeState.name === 'analytics') return viewAnalytics();
-    if (routeState.name === 'assigned') return viewAssigned();
     location.hash = '#overview';
   }
 
@@ -246,7 +236,6 @@
 
   function viewOverview() {
     if (state.profile.role === 'admin') return viewAdminOverview();
-    if (state.profile.role === 'staff') return viewStaffOverview();
     return viewStudentOverview();
   }
 
@@ -278,10 +267,9 @@
             '<div class="panel"><div class="section-title"><h2>Your verification power</h2></div>' +
               '<div class="timeline">' +
                 '<div class="tl-item"><span class="tl-dot">' + icon('camera') + '</span><div class="tl-body"><div class="tl-action">You report with photos</div><div class="tl-note">Original evidence is kept on the complaint.</div></div></div>' +
-                '<div class="tl-item"><span class="tl-dot">' + icon('wrench') + '</span><div class="tl-body"><div class="tl-action">Staff submit proof</div><div class="tl-note">They describe the fix and upload after photos.</div></div></div>' +
+                '<div class="tl-item"><span class="tl-dot">' + icon('wrench') + '</span><div class="tl-body"><div class="tl-action">The department submits proof</div><div class="tl-note">They describe the fix and upload after photos.</div></div></div>' +
                 '<div class="tl-item"><span class="tl-dot">' + icon('shield') + '</span><div class="tl-body"><div class="tl-action">Only you can close it</div><div class="tl-note">Confirm fixed, or reopen with a reason.</div></div></div>' +
               '</div>' +
-              '<a class="btn btn-outline btn-block mt-3" href="#track">Track active complaints</a>' +
             '</div>' +
           '</div>';
       }, function () {
@@ -333,40 +321,6 @@
     });
   }
 
-  function viewStaffOverview() {
-    document.getElementById('tb-title').textContent = 'Overview';
-    viewEl.innerHTML = '<div class="page-loader"><span class="spinner"></span></div>';
-    refreshView(function () {
-      return PP.subscribeAssignedComplaints(state.profile.id, function (rows) {
-        var active = rows.filter(function (row) { return ['ASSIGNED', 'REOPENED', 'IN_PROGRESS'].indexOf(row.status) !== -1; });
-        var awaiting = rows.filter(function (row) { return row.status === 'AWAITING_CONFIRMATION'; }).length;
-        var resolved = rows.filter(function (row) { return row.status === 'VERIFIED_RESOLVED'; }).length;
-
-        viewEl.innerHTML = head('Overview', 'Work assigned to ' + state.profile.name + '.',
-          '<a class="btn" href="#assigned">' + icon('wrench') + ' Open assigned work</a>') +
-          '<div class="stat-grid">' +
-            stat('Assigned total', rows.length, 'file', 'accent') +
-            stat('Active now', active.length, 'activity', 'amber', 'assigned or in progress') +
-            stat('Awaiting student', awaiting, 'shield', 'violet', 'you cannot close these') +
-            stat('Verified by students', resolved, 'check-circle', 'green') +
-          '</div>' +
-          '<div class="grid-2 mt-3">' +
-            '<div class="panel"><div class="section-title"><h2>Active work</h2><a class="small strong" href="#assigned" style="color:var(--sage-700)">See all</a></div>' +
-              (active.length ? '<div class="list">' + active.slice(0, 6).map(complaintItem).join('') + '</div>' : emptyList('No active work', 'New assignments will appear here in real time.')) +
-            '</div>' +
-            '<div class="panel"><div class="section-title"><h2>Your department</h2></div>' +
-              '<div class="kv"><dt>Department</dt><dd>' + esc(state.profile.departmentName || 'Not set') + '</dd>' +
-              '<dt>Role</dt><dd>Staff member</dd>' +
-              '<dt>Closure</dt><dd>Students confirm fixes</dd></div>' +
-              '<div class="alert alert-warn mt-3">' + icon('alert') + '<span>You can submit resolution evidence, but only the reporting student can mark a complaint verified.</span></div>' +
-            '</div>' +
-          '</div>';
-      }, function (error) {
-        viewEl.innerHTML = head('Overview', 'Could not load your work') + errorCard(error);
-      });
-    });
-  }
-
   function errorCard(error) {
     return '<div class="alert alert-danger">' + icon('alert') + '<span>' + esc(PP.friendlyError(error)) +
       ' If this mentions an index, open the link in the browser console and wait for it to build.</span></div>';
@@ -376,12 +330,12 @@
 
   function viewSubmit() {
     document.getElementById('tb-title').textContent = 'Submit a complaint';
-    viewEl.innerHTML = head('Submit a complaint', 'Photos and a clear location help staff fix it faster.') +
+    viewEl.innerHTML = head('Submit a complaint', 'Photos and a clear location help the department fix it faster.') +
       '<form id="submit-form" novalidate>' +
         '<div class="grid-2">' +
           '<div class="panel">' +
             PP.field({ id: 'title', label: 'Complaint title', placeholder: 'e.g. Flickering lights in the library', required: true }) +
-            PP.field({ id: 'description', label: 'What is wrong?', type: 'textarea', placeholder: 'Describe the problem, when it started and anything staff should know.', required: true }) +
+            PP.field({ id: 'description', label: 'What is wrong?', type: 'textarea', placeholder: 'Describe the problem, when it started and anything the department should know.', required: true }) +
             '<div class="field-row">' +
               PP.field({ id: 'category', label: 'Category', type: 'select', options: PP.CATEGORIES, placeholder: 'Select a category', required: true }) +
               PP.field({ id: 'location', label: 'Location', type: 'select', options: PP.LOCATIONS, placeholder: 'Select a location', required: true }) +
@@ -389,7 +343,7 @@
             PP.field({ id: 'locationDetail', label: 'Exact spot (optional)', placeholder: 'e.g. 2nd floor, near the reading room' }) +
             '<p class="alert alert-danger" data-form-error hidden></p>' +
             '<div class="row-between mt-3">' +
-              '<span class="hint">You can track this ticket immediately after submitting.</span>' +
+              '<span class="hint">You can follow this ticket in My complaints.</span>' +
               '<button class="btn" type="submit" id="submit-btn">' + icon('send') + ' Submit complaint</button>' +
             '</div>' +
           '</div>' +
@@ -402,8 +356,8 @@
               '<input type="file" id="photos" accept="image/*" multiple>' +
             '</label>' +
             '<div class="preview-strip" id="preview-strip"></div>' +
-            '<p class="hint mt-2">Original photos are permanently attached to this complaint. Staff will see them beside their own resolution photos.</p>' +
-            '<div class="alert alert-info mt-3">' + icon('shield') + '<span>Your complaint cannot be closed by staff. You verify the fix.</span></div>' +
+            '<p class="hint mt-2">Original photos are permanently attached to this complaint. The department will see them beside their own resolution photos.</p>' +
+            '<div class="alert alert-info mt-3">' + icon('shield') + '<span>Your complaint cannot be closed by the department. You verify the fix.</span></div>' +
           '</div>' +
         '</div>' +
       '</form>';
@@ -461,7 +415,7 @@
       setBusy(button, true, 'Preparing photos…');
       try {
         var id = await PP.createComplaint(state.profile, values, files);
-        PP.toast('Complaint submitted. Staff will be assigned shortly.');
+        PP.toast('Complaint submitted. An administrator will assign a department shortly.');
         location.hash = '#complaint/' + id;
       } catch (error) {
         PP.formError(form, PP.friendlyError(error));
@@ -495,7 +449,7 @@
       });
       results.innerHTML = filtered.length
         ? '<div class="list">' + filtered.map(complaintItem).join('') + '</div>'
-        : emptyList('No matching complaints', term || status ? 'Try a different search or filter.' : 'Submit a complaint to start tracking it.', '<a class="btn btn-sm" href="#submit">Submit a complaint</a>');
+        : emptyList('No matching complaints', term || status ? 'Try a different search or filter.' : 'Submit a complaint to see it here.', '<a class="btn btn-sm" href="#submit">Submit a complaint</a>');
     }
 
     searchEl.addEventListener('input', paint);
@@ -503,51 +457,6 @@
 
     refreshView(function () {
       return PP.subscribeMyComplaints(state.profile.id, function (next) { rows = next; paint(); }, function (error) {
-        results.innerHTML = errorCard(error);
-      });
-    });
-  }
-
-  function viewTrack() {
-    document.getElementById('tb-title').textContent = 'Track complaints';
-    viewEl.innerHTML = head('Track complaints', 'Follow each stage from submission to your verification.') +
-      '<div id="track-results"><div class="loading-block skeleton"></div><div class="loading-block skeleton"></div></div>';
-
-    var results = document.getElementById('track-results');
-
-    refreshView(function () {
-      return PP.subscribeMyComplaints(state.profile.id, function (rows) {
-        if (!rows.length) {
-          results.innerHTML = emptyList('Nothing to track yet', 'Once you report a problem, its progress appears here.', '<a class="btn btn-sm" href="#submit">Submit a complaint</a>');
-          return;
-        }
-        results.innerHTML = rows.map(function (complaint) {
-          var note = complaint.status === 'AWAITING_CONFIRMATION'
-            ? 'Staff submitted evidence. Compare the photos and confirm or reopen.'
-            : complaint.status === 'REOPENED'
-              ? 'You reopened this. Staff will resume work.'
-              : complaint.status === 'VERIFIED_RESOLVED'
-                ? 'You verified the fix. This complaint is closed.'
-                : complaint.status === 'ASSIGNED'
-                  ? 'Assigned to ' + (complaint.assignedStaffName || 'staff') + '. Waiting to start.'
-                  : complaint.status === 'IN_PROGRESS'
-                    ? 'Work is underway. Progress updates appear on the timeline.'
-                    : 'Waiting for an administrator to assign a department.';
-          return '<div class="card card-pad mb-3" style="cursor:pointer" data-href="#complaint/' + esc(complaint.id) + '">' +
-            '<div class="row-between mb-3"><div><div class="ticket">' + esc(complaint.ticketId) + ' · ' + esc(complaint.category) + '</div>' +
-            '<h3 style="font-size:15px;margin-top:4px">' + esc(complaint.title) + '</h3></div>' + badge(complaint.status) + '</div>' +
-            stepper(complaint.status) +
-            '<div class="row-between mt-3"><span class="small muted">' + esc(note) + '</span>' +
-            '<a class="btn btn-sm btn-outline" href="#complaint/' + esc(complaint.id) + '">Open</a></div>' +
-            '</div>';
-        }).join('');
-        results.querySelectorAll('[data-href]').forEach(function (card) {
-          card.addEventListener('click', function (event) {
-            if (event.target.closest('a')) return;
-            location.hash = card.dataset.href;
-          });
-        });
-      }, function (error) {
         results.innerHTML = errorCard(error);
       });
     });
@@ -625,7 +534,7 @@
             '<dt>Email</dt><dd>' + esc(profile.email) + '</dd>' +
             '<dt>Member since</dt><dd>' + esc(PP.fmtDate(profile.createdAt, { day: 'numeric', month: 'long', year: 'numeric' })) + '</dd>' +
           '</div>' +
-          '<div class="alert alert-info mt-3">' + icon('lock') + '<span>Roles are controlled by administrators. Nobody can promote themselves to staff or admin.</span></div>' +
+          '<div class="alert alert-info mt-3">' + icon('lock') + '<span>Roles are controlled by administrators. Nobody can promote themselves.</span></div>' +
         '</div>' +
       '</div>';
 
@@ -695,7 +604,7 @@
       var status = statusEl.value;
       var dept = deptEl.value;
       var filtered = rows.filter(function (row) {
-        var haystack = [row.title, row.ticketId, row.studentName, row.studentEmail, row.location, row.category, row.assignedStaffName].join(' ').toLowerCase();
+        var haystack = [row.title, row.ticketId, row.studentName, row.studentEmail, row.location, row.category, row.departmentName].join(' ').toLowerCase();
         return (!term || haystack.indexOf(term) !== -1) && (!status || row.status === status) && (!dept || row.departmentId === dept);
       });
 
@@ -709,7 +618,7 @@
           return '<tr data-href="#complaint/' + esc(row.id) + '">' +
             '<td><div class="t-title">' + esc(row.title) + '</div><div class="cell-sub">' + esc(row.ticketId) + ' · ' + esc(row.category) + '</div></td>' +
             '<td>' + esc(row.studentName) + '<div class="cell-sub">' + esc(row.studentEmail) + '</div></td>' +
-            '<td>' + esc(row.departmentName || '—') + '<div class="cell-sub">' + esc(row.assignedStaffName || 'Unassigned') + '</div></td>' +
+            '<td>' + esc(row.departmentName || '—') + '<div class="cell-sub">' + esc(row.departmentName ? 'Assigned' : 'Unassigned') + '</div></td>' +
             '<td>' + badge(row.status) + '</td>' +
             '<td>' + esc(PP.timeAgo(row.updatedAt || row.createdAt)) + '</td>' +
             '<td>' + icon('chevron-right') + '</td></tr>';
@@ -744,21 +653,19 @@
 
     var holder = document.getElementById('department-list');
     var departments = [];
-    var staffRows = [];
 
     function paint() {
       holder.innerHTML = departments.length
         ? '<div class="grid-2e">' + departments.map(function (department) {
-          var staffCount = staffRows.filter(function (person) { return person.departmentId === department.id; }).length;
           return '<div class="card dept-card">' +
             '<span class="d-icon">' + icon('building') + '</span>' +
             '<div class="grow"><h3>' + esc(department.name) + '</h3>' +
             '<p>' + esc(department.description || 'No description yet.') + (department.email ? ' · ' + esc(department.email) : '') + '</p>' +
-            '<div class="row mt-2" style="gap:6px"><span class="badge">' + staffCount + ' staff</span>' +
+            '<div class="row mt-2" style="gap:6px"><span class="badge">Routing team</span>' +
             '<button class="btn btn-ghost btn-sm" data-edit="' + esc(department.id) + '">' + icon('edit') + ' Edit</button>' +
             '<button class="btn btn-ghost btn-sm" data-delete="' + esc(department.id) + '" style="color:var(--red-600)">' + icon('trash') + ' Delete</button></div></div></div>';
         }).join('') + '</div>'
-        : emptyList('No departments yet', 'Create the teams that handle complaints, then invite staff into them.', '<button class="btn btn-sm" id="empty-add-department">Add department</button>');
+        : emptyList('No departments yet', 'Create the teams that handle complaints.', '<button class="btn btn-sm" id="empty-add-department">Add department</button>');
 
       holder.querySelectorAll('[data-edit]').forEach(function (button) {
         button.addEventListener('click', function () {
@@ -771,7 +678,7 @@
           var department = departments.find(function (row) { return row.id === button.dataset.delete; });
           PP.confirm({
             title: 'Delete ' + department.name + '?',
-            message: 'Existing complaints and staff keep the department name they were assigned. You cannot delete a department that is still needed for routing.',
+            message: 'Existing complaints keep the department name they were assigned. You cannot delete a department that is still needed for routing.',
             confirmLabel: 'Delete department',
             danger: true,
           }).then(function (ok) {
@@ -835,146 +742,9 @@
     });
 
     refreshView(function () {
-      var unsubDepartments = PP.subscribeDepartments(function (rows) { departments = rows; paint(); }, function (error) {
+      return PP.subscribeDepartments(function (rows) { departments = rows; paint(); }, function (error) {
         holder.innerHTML = errorCard(error);
       });
-      var unsubStaff = PP.subscribeStaff(function (rows) { staffRows = rows; paint(); }, function () {});
-      return function () { unsubDepartments(); unsubStaff(); };
-    });
-  }
-
-  /* ------------------------------------------------------------ admin: staff + access */
-
-  function viewStaff() {
-    document.getElementById('tb-title').textContent = 'Staff & access';
-    viewEl.innerHTML = head('Staff & access', 'Invite staff and control privileged roles.',
-      '<button class="btn" id="invite-staff">' + icon('plus') + ' Invite staff</button>') +
-      '<div class="grid-2">' +
-        '<div class="panel"><div class="section-title"><h2>Active staff</h2></div><div id="staff-list"><div class="loading-block skeleton"></div></div></div>' +
-        '<div class="panel"><div class="section-title"><h2>Pending invites</h2></div><div id="invite-list"><div class="loading-block skeleton"></div></div></div>' +
-      '</div>';
-
-    var staff = [];
-    var invites = [];
-    var staffHolder = document.getElementById('staff-list');
-    var inviteHolder = document.getElementById('invite-list');
-
-    function paintStaff() {
-      if (!staff.length) {
-        staffHolder.innerHTML = emptyList('No staff yet', 'Invite a staff member, then ask them to register with the same email.');
-        return;
-      }
-      staffHolder.innerHTML = '<div class="list">' + staff.map(function (person) {
-        return '<div class="list-item"><span class="list-thumb" style="font-family:var(--font-display);font-weight:700;color:var(--sage-700);background:var(--sage-50)">' + esc(PP.initials(person.name)) + '</span>' +
-          '<div class="li-main"><div class="li-title">' + esc(person.name) + '</div>' +
-          '<div class="li-meta"><span>' + esc(person.email) + '</span><span class="sep"></span><span>' + esc(person.departmentName || 'No department') + '</span></div></div>' +
-          '<button class="btn btn-ghost btn-sm" data-admin="' + esc(person.id) + '">Make admin</button>' +
-          '<button class="btn btn-ghost btn-sm" data-revoke="' + esc(person.id) + '" style="color:var(--red-600)" title="Revoke staff access">' + icon('trash') + '</button></div>';
-      }).join('') + '</div>';
-
-      staffHolder.querySelectorAll('[data-admin]').forEach(function (button) {
-        button.addEventListener('click', function () {
-          var person = staff.find(function (row) { return row.id === button.dataset.admin; });
-          PP.confirm({
-            title: 'Make ' + person.name + ' an administrator?',
-            message: 'Administrators can assign staff, manage departments and view every complaint. They still cannot mark a complaint verified.',
-            confirmLabel: 'Grant admin access',
-          }).then(function (ok) {
-            if (!ok) return;
-            PP.setUserRole(person.id, 'admin').then(function () { PP.toast(person.name + ' is now an administrator.'); })
-              .catch(function (error) { PP.toast(PP.friendlyError(error), 'error'); });
-          });
-        });
-      });
-      staffHolder.querySelectorAll('[data-revoke]').forEach(function (button) {
-        button.addEventListener('click', function () {
-          var person = staff.find(function (row) { return row.id === button.dataset.revoke; });
-          PP.confirm({
-            title: 'Revoke staff access for ' + person.name + '?',
-            message: 'Their account becomes a student account. Assigned complaints keep their name but should be reassigned.',
-            confirmLabel: 'Revoke access',
-            danger: true,
-          }).then(function (ok) {
-            if (!ok) return;
-            PP.setUserRole(person.id, 'student').then(function () { PP.toast('Staff access revoked.'); })
-              .catch(function (error) { PP.toast(PP.friendlyError(error), 'error'); });
-          });
-        });
-      });
-    }
-
-    function paintInvites() {
-      if (!invites.length) {
-        inviteHolder.innerHTML = emptyList('No pending invites', 'Invited staff appear here until they register with the invited email.');
-        return;
-      }
-      inviteHolder.innerHTML = '<div class="list">' + invites.map(function (invite) {
-        return '<div class="invite-row"><div class="grow"><div class="strong">' + esc(invite.name || invite.email) + '</div>' +
-          '<div class="code">' + esc(invite.email) + ' · ' + esc(invite.departmentName || 'No department') + '</div></div>' +
-          '<button class="btn btn-ghost btn-sm" data-cancel="' + esc(invite.id) + '">' + icon('close') + ' Cancel</button></div>';
-      }).join('') + '</div>';
-
-      inviteHolder.querySelectorAll('[data-cancel]').forEach(function (button) {
-        button.addEventListener('click', function () {
-          PP.deleteInvite(button.dataset.cancel).then(function () { PP.toast('Invite cancelled.'); })
-            .catch(function (error) { PP.toast(PP.friendlyError(error), 'error'); });
-        });
-      });
-    }
-
-    function openInviteModal() {
-      PP.db.collection('departments').orderBy('name').get().then(function (snap) {
-        var departments = snap.docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); });
-        if (!departments.length) {
-          PP.toast('Create a department first.', 'error');
-          return;
-        }
-        var dialog = PP.openModal({
-          title: 'Invite a staff member',
-          subtitle: 'They register with this exact email to receive the staff role.',
-          body: '<form id="invite-form">' +
-            PP.field({ id: 'invite-name', label: 'Full name', placeholder: 'Ramesh Kumar', required: true }) +
-            PP.field({ id: 'invite-email', label: 'College email', type: 'email', placeholder: 'ramesh@bmsit.in', required: true }) +
-            PP.field({ id: 'invite-dept', label: 'Department', type: 'select', options: departments.map(function (dept) { return { value: dept.id, label: dept.name }; }), placeholder: 'Select a department', required: true }) +
-            '<p class="alert alert-info">' + icon('info') + '<span>The invite is claimed automatically the first time they sign in or register with this email.</span></p>' +
-            '<p class="alert alert-danger" data-form-error hidden></p>' +
-            '</form>',
-          footer: '<button type="button" class="btn btn-outline" data-close>Cancel</button>' +
-            '<button type="submit" form="invite-form" class="btn" id="invite-save">Send invite</button>',
-        });
-
-        dialog.querySelector('#invite-form').addEventListener('submit', async function (event) {
-          event.preventDefault();
-          var name = document.getElementById('invite-name').value.trim();
-          var email = document.getElementById('invite-email').value.trim().toLowerCase();
-          var deptId = document.getElementById('invite-dept').value;
-          if (name.length < 2) return PP.formError(event.currentTarget, 'Enter their full name.');
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return PP.formError(event.currentTarget, 'Enter a valid email address.');
-          if (!deptId) return PP.formError(event.currentTarget, 'Choose a department.');
-          var department = departments.find(function (row) { return row.id === deptId; });
-          var button = document.getElementById('invite-save');
-          setBusy(button, true, 'Saving…');
-          try {
-            await PP.inviteStaff({ email: email, name: name, departmentId: deptId, departmentName: department.name }, state.profile);
-            dialog.close();
-            PP.toast('Invite created for ' + email + '.');
-          } catch (error) {
-            PP.formError(event.currentTarget, PP.friendlyError(error));
-            setBusy(button, false);
-          }
-        });
-      });
-    }
-
-    document.getElementById('invite-staff').addEventListener('click', openInviteModal);
-
-    refreshView(function () {
-      var unsubStaff = PP.subscribeStaff(function (rows) {
-        staff = rows;
-        paintStaff();
-      }, function (error) { staffHolder.innerHTML = errorCard(error); });
-      var unsubInvites = PP.subscribeInvites(function (rows) { invites = rows; paintInvites(); }, function (error) { inviteHolder.innerHTML = errorCard(error); });
-      return function () { unsubStaff(); unsubInvites(); };
     });
   }
 
@@ -1078,11 +848,11 @@
 
     document.getElementById('export-csv').addEventListener('click', function () {
       if (!rows.length) return PP.toast('There are no complaints to export yet.', 'error');
-      var header = ['Ticket', 'Title', 'Status', 'Category', 'Location', 'Student', 'Student email', 'Department', 'Staff', 'Reopened count', 'Created', 'Verified'];
+      var header = ['Ticket', 'Title', 'Status', 'Category', 'Location', 'Student', 'Student email', 'Department', 'Reopened count', 'Created', 'Verified'];
       var data = rows.map(function (row) {
         return [
           row.ticketId, row.title, PP.statusLabel(row.status), row.category, row.location,
-          row.studentName, row.studentEmail, row.departmentName || '', row.assignedStaffName || '',
+          row.studentName, row.studentEmail, row.departmentName || '',
           row.reopenedCount || 0, PP.fmtDate(row.createdAt), row.verifiedAt ? PP.fmtDate(row.verifiedAt) : '',
         ];
       });
@@ -1091,50 +861,6 @@
 
     refreshView(function () {
       return PP.subscribeAllComplaints(function (next) { rows = next; paint(); }, function (error) { holder.innerHTML = errorCard(error); });
-    });
-  }
-
-  /* ------------------------------------------------------------ staff: assigned work */
-
-  function viewAssigned() {
-    document.getElementById('tb-title').textContent = 'Assigned work';
-    viewEl.innerHTML = head('Assigned work', 'Complaints routed to you. Update progress and submit evidence.') +
-      '<div class="tabs-line" id="assigned-tabs">' +
-        '<button class="active" data-tab="active">Active</button>' +
-        '<button data-tab="awaiting">Awaiting student</button>' +
-        '<button data-tab="done">Verified</button>' +
-        '<button data-tab="all">All</button>' +
-      '</div>' +
-      '<div id="assigned-list"><div class="loading-block skeleton"></div></div>';
-
-    var rows = [];
-    var tab = 'active';
-    var holder = document.getElementById('assigned-list');
-
-    function filterRows() {
-      if (tab === 'active') return rows.filter(function (row) { return ['ASSIGNED', 'REOPENED', 'IN_PROGRESS'].indexOf(row.status) !== -1; });
-      if (tab === 'awaiting') return rows.filter(function (row) { return row.status === 'AWAITING_CONFIRMATION'; });
-      if (tab === 'done') return rows.filter(function (row) { return row.status === 'VERIFIED_RESOLVED'; });
-      return rows;
-    }
-
-    function paint() {
-      var filtered = filterRows();
-      holder.innerHTML = filtered.length
-        ? '<div class="list">' + filtered.map(complaintItem).join('') + '</div>'
-        : emptyList(tab === 'done' ? 'Nothing verified yet' : 'Nothing here', tab === 'active' ? 'New assignments will appear in real time.' : 'Nothing matches this tab.');
-    }
-
-    document.querySelectorAll('#assigned-tabs button').forEach(function (button) {
-      button.addEventListener('click', function () {
-        tab = button.dataset.tab;
-        document.querySelectorAll('#assigned-tabs button').forEach(function (other) { other.classList.toggle('active', other === button); });
-        paint();
-      });
-    });
-
-    refreshView(function () {
-      return PP.subscribeAssignedComplaints(state.profile.id, function (next) { rows = next; paint(); }, function (error) { holder.innerHTML = errorCard(error); });
     });
   }
 
@@ -1157,7 +883,6 @@
       var history = state.history;
       var role = state.profile.role;
       var isOwner = complaint.studentId === state.profile.id;
-      var isAssigned = complaint.assignedStaffId === state.profile.id;
       var canAssign = role === 'admin' && ['SUBMITTED', 'ASSIGNED', 'REOPENED', 'IN_PROGRESS'].indexOf(complaint.status) !== -1;
 
       viewEl.innerHTML =
@@ -1165,7 +890,7 @@
           '<a class="small strong" href="' + listHash() + '" style="color:var(--sage-700);display:inline-flex;align-items:center;gap:5px">' + icon('arrow-left') + ' Back to complaints</a>' +
           '<h1 style="margin-top:6px">' + esc(complaint.title) + '</h1>' +
           '<p>' + esc(complaint.ticketId) + ' · ' + esc(complaint.category) + ' · reported ' + esc(PP.timeAgo(complaint.createdAt)) + '</p>' +
-        '</div><div class="row wrap">' + badge(complaint.status) + (canAssign ? '<button class="btn" id="detail-assign">' + icon('users') + ' ' + (complaint.assignedStaffId ? 'Reassign' : 'Assign') + '</button>' : '') + '</div></div>' +
+        '</div><div class="row wrap">' + badge(complaint.status) + (canAssign ? '<button class="btn" id="detail-assign">' + icon('building') + ' ' + (complaint.departmentId ? 'Reassign department' : 'Assign department') + '</button>' : '') + '</div></div>' +
 
         '<div class="panel mb-3">' + stepper(complaint.status) +
           (complaint.status === 'REOPENED' ? '<div class="alert alert-danger mt-3">' + icon('alert') + '<span><strong>Reopened by the student.</strong> ' + esc(complaint.rejection && complaint.rejection.reason || '') + '</span></div>' : '') +
@@ -1174,12 +899,12 @@
         '<div class="grid-2">' +
           '<div>' +
             '<div class="panel mb-3"><div class="section-title"><h2>Before &amp; after evidence</h2>' +
-              '<span class="small muted">' + esc(complaint.studentName) + ' vs staff</span></div>' +
+              '<span class="small muted">' + esc(complaint.studentName) + ' vs resolving department</span></div>' +
               '<div class="photos">' +
                 photoPanel('Original complaint', 'Reported by student', complaint.photos) +
-                photoPanel('Resolution evidence', complaint.resolution ? 'Submitted by staff' : 'Not submitted yet', complaint.resolution ? complaint.resolution.photos : null) +
+                photoPanel('Resolution evidence', complaint.resolution ? 'Submitted by the department' : 'Not submitted yet', complaint.resolution ? complaint.resolution.photos : null) +
               '</div>' +
-              (complaint.resolution ? '<div class="alert alert-success mt-3">' + icon('check-circle') + '<span><strong>Staff resolution:</strong> ' + esc(complaint.resolution.description) + '</span></div>'
+              (complaint.resolution ? '<div class="alert alert-success mt-3">' + icon('check-circle') + '<span><strong>Resolution:</strong> ' + esc(complaint.resolution.description) + '</span></div>'
                 : (complaint.status === 'VERIFIED_RESOLVED' ? '' : '<p class="hint mt-2">The student compares both photo sets before confirming.</p>')) +
             '</div>' +
 
@@ -1198,13 +923,12 @@
               '<div class="kv">' +
                 '<dt>Student</dt><dd>' + esc(complaint.studentName) + (complaint.studentNo ? ' · ' + esc(complaint.studentNo) : '') + '</dd>' +
                 '<dt>Department</dt><dd>' + esc(complaint.departmentName || 'Not assigned') + '</dd>' +
-                '<dt>Staff</dt><dd>' + esc(complaint.assignedStaffName || 'Not assigned') + '</dd>' +
                 '<dt>Reported</dt><dd>' + esc(PP.fmtDate(complaint.createdAt)) + '</dd>' +
                 '<dt>Last update</dt><dd>' + esc(PP.fmtDate(complaint.updatedAt || complaint.createdAt)) + '</dd>' +
                 (complaint.verifiedAt ? '<dt>Verified</dt><dd>' + esc(PP.fmtDate(complaint.verifiedAt)) + '</dd>' : '') +
               '</div>' +
             '</div>' +
-            '<div class="panel" id="action-panel">' + actionPanel(complaint, role, isOwner, isAssigned) + '</div>' +
+            '<div class="panel" id="action-panel">' + actionPanel(complaint, role, isOwner) + '</div>' +
           '</div>' +
         '</div>';
 
@@ -1217,25 +941,25 @@
           ? '<div class="photo-grid' + (photos.length === 1 ? ' single' : '') + '">' + photos.map(function (url) {
             return '<img src="' + esc(url) + '" alt="' + esc(title) + ' photo" loading="lazy">';
           }).join('') + '</div>'
-          : '<div class="photo-empty">' + icon('image') + '<span>' + esc(photos ? 'No photos' : 'Waiting for staff evidence') + '</span></div>') +
+          : '<div class="photo-empty">' + icon('image') + '<span>' + esc(photos ? 'No photos' : 'Waiting for resolution evidence') + '</span></div>') +
         '</div>';
     }
 
     function timeline(entries) {
       if (!entries.length) return '<p class="muted small">Activity will appear here.</p>';
       return '<div class="timeline">' + entries.map(function (entry) {
-        return '<div class="tl-item"><span class="tl-dot">' + icon(entry.actorRole === 'staff' ? 'wrench' : entry.actorRole === 'admin' ? 'users' : 'user') + '</span>' +
+        return '<div class="tl-item"><span class="tl-dot">' + icon(entry.actorRole === 'admin' ? 'users' : 'user') + '</span>' +
           '<div class="tl-body"><div class="tl-action">' + esc(entry.action) + '</div>' +
           (entry.note ? '<div class="tl-note">' + esc(entry.note) + '</div>' : '') +
           '<div class="tl-meta">' + esc(entry.actorName || 'System') + ' · ' + esc(PP.fmtDate(entry.createdAt)) + '</div></div></div>';
       }).join('') + '</div>';
     }
 
-    function actionPanel(complaint, role, isOwner, isAssigned) {
+    function actionPanel(complaint, role, isOwner) {
       if (role === 'student' && isOwner) {
         if (complaint.status === 'AWAITING_CONFIRMATION') {
           return '<div class="section-title"><h2>Your decision</h2></div>' +
-            '<p class="small muted">Staff submitted evidence. Compare the photos above, then tell us whether the problem is actually fixed.</p>' +
+            '<p class="small muted">The department submitted evidence. Compare the photos above, then tell us whether the problem is actually fixed.</p>' +
             '<div class="alert alert-warn mt-2">' + icon('shield') + '<span>Only you can close this complaint. If it is not fixed, reopen it with a reason.</span></div>' +
             '<button class="btn btn-block mt-3" id="confirm-fix">' + icon('check-circle') + ' Yes, it is fixed</button>' +
             '<button class="btn btn-outline btn-block mt-2" id="reject-fix" style="color:var(--red-600);border-color:#f0cdc7">' + icon('x-circle') + ' No, reopen it</button>';
@@ -1245,61 +969,44 @@
             '<span>You verified this fix on ' + esc(PP.fmtDate(complaint.verifiedAt)) + '. Thank you for closing the loop.</span></div>';
         }
         return '<div class="section-title"><h2>In progress</h2></div><p class="small muted">' + esc(complaint.status === 'REOPENED'
-          ? 'You reopened this complaint. Staff will resume work and submit new evidence.'
+          ? 'You reopened this complaint. The department will resume work and submit new evidence.'
           : complaint.status === 'SUBMITTED'
             ? 'Waiting for an administrator to assign the right department.'
             : complaint.status === 'ASSIGNED'
-              ? 'Assigned to ' + (complaint.assignedStaffName || 'staff') + '. Work has not started yet.'
-              : 'Staff are working on this. Progress updates appear on the timeline.') + '</p>' +
+              ? 'Assigned to ' + (complaint.departmentName || 'a department') + '. Work has not started yet.'
+              : 'The department is working on this. Progress updates appear on the timeline.') + '</p>' +
           '<div class="alert alert-info mt-2">' + icon('info') + '<span>You will be notified when evidence is ready for your verification.</span></div>';
-      }
-
-      if (role === 'staff' && isAssigned) {
-        if (complaint.status === 'ASSIGNED' || complaint.status === 'REOPENED') {
-          return '<div class="section-title"><h2>Your action</h2></div>' +
-            (complaint.status === 'REOPENED' ? '<div class="alert alert-danger mb-2">' + icon('alert') + '<span>The student rejected the previous resolution. Review the reason and resume work.</span></div>' : '') +
-            '<button class="btn btn-block" id="start-work">' + icon('wrench') + ' Start work</button>';
-        }
-        if (complaint.status === 'IN_PROGRESS') {
-          return '<div class="section-title"><h2>Your action</h2></div>' +
-            '<p class="small muted mb-2">Post progress or submit the resolution once the problem is actually fixed.</p>' +
-            '<button class="btn btn-outline btn-block" id="progress-work">' + icon('activity') + ' Post progress update</button>' +
-            '<button class="btn btn-block mt-2" id="resolve-work">' + icon('camera') + ' Submit resolution evidence</button>' +
-            '<div class="alert alert-warn mt-3">' + icon('alert') + '<span>Submitting evidence moves this to the student. You cannot mark it verified.</span></div>';
-        }
-        if (complaint.status === 'AWAITING_CONFIRMATION') {
-          return '<div class="section-title"><h2>Waiting on the student</h2></div><div class="alert alert-info">' + icon('clock') +
-            '<span>Evidence submitted. The student must confirm or reopen. You cannot close this complaint.</span></div>';
-        }
-        if (complaint.status === 'VERIFIED_RESOLVED') {
-          return '<div class="section-title"><h2>Verified</h2></div><div class="alert alert-success">' + icon('check-circle') +
-            '<span>The student confirmed your fix on ' + esc(PP.fmtDate(complaint.verifiedAt)) + '.</span></div>';
-        }
-        return '<div class="section-title"><h2>Assigned to you</h2></div><p class="small muted">Start work when you are ready.</p>';
       }
 
       if (role === 'admin') {
         var canAssignNow = ['SUBMITTED', 'REOPENED', 'IN_PROGRESS'].indexOf(complaint.status) !== -1;
+        var canStart = complaint.status === 'ASSIGNED' || (complaint.status === 'REOPENED' && complaint.departmentId);
         var lines;
         if (complaint.status === 'SUBMITTED') {
-          lines = canAssignNow ? 'Assign a department and staff member to begin work.' : 'Waiting to be assigned.';
+          lines = 'Assign a department to begin work.';
         } else if (complaint.status === 'REOPENED') {
-          lines = 'The student rejected the fix. Reassign or review with the department.';
+          lines = 'The student rejected the fix. Start work again or route it to another department.';
         } else if (complaint.status === 'AWAITING_CONFIRMATION') {
-          lines = 'Staff submitted evidence. Only the student can verify or reopen.';
+          lines = 'Resolution evidence submitted. Only the student can verify or reopen.';
         } else if (complaint.status === 'VERIFIED_RESOLVED') {
           lines = 'Closed by the student on ' + PP.fmtDate(complaint.verifiedAt) + '.';
         } else if (complaint.status === 'IN_PROGRESS') {
-          lines = 'Work is underway. You can reassign the staff member if needed.';
+          lines = 'Work is underway. Post progress or submit the resolution evidence.';
         } else {
-          lines = 'Assigned to ' + (complaint.assignedStaffName || 'staff') + '.';
+          lines = 'Assigned to ' + (complaint.departmentName || 'a department') + '. Start work when ready.';
         }
-        return '<div class="section-title"><h2>Administration</h2></div><p class="small muted">' + esc(lines) + '</p>' +
-          (canAssignNow ? '<button class="btn btn-block mt-3" id="detail-assign-2">' + icon('users') + ' ' + (complaint.assignedStaffId ? 'Reassign staff' : 'Assign department') + '</button>' : '') +
-          '<div class="alert alert-info mt-3">' + icon('lock') + '<span>Administrators cannot mark complaints verified. That stays with the student.</span></div>';
+        var html = '<div class="section-title"><h2>Administration</h2></div><p class="small muted">' + esc(lines) + '</p>';
+        if (canAssignNow) html += '<button class="btn btn-block mt-3" id="detail-assign-2">' + icon('building') + ' ' + (complaint.departmentId ? 'Reassign department' : 'Assign department') + '</button>';
+        if (canStart) html += '<button class="btn btn-block mt-2" id="start-work">' + icon('wrench') + ' Start work</button>';
+        if (complaint.status === 'IN_PROGRESS') {
+          html += '<button class="btn btn-outline btn-block mt-2" id="progress-work">' + icon('activity') + ' Post progress update</button>' +
+            '<button class="btn btn-block mt-2" id="resolve-work">' + icon('camera') + ' Submit resolution evidence</button>';
+        }
+        html += '<div class="alert alert-info mt-3">' + icon('lock') + '<span>Administrators cannot mark complaints verified. That stays with the student.</span></div>';
+        return html;
       }
 
-      return '<div class="section-title"><h2>Access</h2></div><p class="small muted">This complaint is not assigned to you.</p>';
+      return '<div class="section-title"><h2>Access</h2></div><p class="small muted">This complaint is not yours to manage.</p>';
     }
 
     function bindDetail(complaint) {
@@ -1337,7 +1044,7 @@
         confirm.addEventListener('click', function () {
           PP.confirm({
             title: 'Confirm the problem is fixed?',
-            message: 'This closes the complaint permanently and tells staff their fix was verified. Only confirm after checking the evidence.',
+            message: 'This closes the complaint permanently and tells the department their fix was verified. Only confirm after checking the evidence.',
             confirmLabel: 'Yes, it is fixed',
           }).then(async function (ok) {
             if (!ok) return;
@@ -1356,7 +1063,7 @@
         reject.addEventListener('click', function () {
           var dialog = PP.openModal({
             title: 'Reopen this complaint?',
-            subtitle: 'Tell staff what is still wrong.',
+            subtitle: 'Tell the department what is still wrong.',
             body: '<form id="reject-form">' +
               PP.field({ id: 'reject-reason', label: 'What is still wrong?', type: 'textarea', placeholder: 'e.g. The lights still flicker when the AC is on.', required: true }) +
               '<p class="alert alert-danger" data-form-error hidden></p></form>',
@@ -1372,7 +1079,7 @@
             try {
               await PP.rejectResolution(complaint, reason, state.profile);
               dialog.close();
-              PP.toast('Complaint reopened. Staff have been notified.');
+              PP.toast('Complaint reopened. An administrator will see it.');
             } catch (error) {
               PP.formError(event.currentTarget, PP.friendlyError(error));
               setBusy(button, false);
@@ -1398,63 +1105,39 @@
   }
 
   function openAssignModal(complaint, onDone) {
-    Promise.all([
-      PP.db.collection('departments').orderBy('name').get(),
-      PP.db.collection('users').where('role', '==', 'staff').get(),
-    ]).then(function (results) {
-      var departments = results[0].docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); });
-      var staff = results[1].docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); });
+    PP.db.collection('departments').orderBy('name').get().then(function (snap) {
+      var departments = snap.docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); });
 
       if (!departments.length) {
-        PP.toast('Create a department first, then invite staff into it.', 'error');
+        PP.toast('Create a department first, then assign this complaint.', 'error');
         location.hash = '#departments';
-        return;
-      }
-      if (!staff.length) {
-        PP.toast('Invite a staff member first, then assign this complaint.', 'error');
-        location.hash = '#staff';
         return;
       }
 
       var defaultDepartment = complaint.departmentId || departments[0].id;
       var dialog = PP.openModal({
-        title: complaint.assignedStaffId ? 'Reassign complaint' : 'Assign complaint',
+        title: complaint.departmentId ? 'Reassign department' : 'Assign department',
         subtitle: complaint.ticketId + ' · ' + complaint.title,
         body: '<form id="assign-form">' +
           PP.field({ id: 'assign-dept', label: 'Department', type: 'select', options: departments.map(function (department) { return { value: department.id, label: department.name }; }), value: defaultDepartment, required: true }) +
-          PP.field({ id: 'assign-staff', label: 'Staff member', type: 'select', options: [], required: true }) +
           PP.field({ id: 'assign-note', label: 'Note for the timeline (optional)', placeholder: 'e.g. Please check the wiring on the second floor.' }) +
           '<p class="alert alert-danger" data-form-error hidden></p></form>',
         footer: '<button type="button" class="btn btn-outline" data-close>Cancel</button>' +
-          '<button type="submit" form="assign-form" class="btn" id="assign-save">' + (complaint.assignedStaffId ? 'Reassign' : 'Assign complaint') + '</button>',
+          '<button type="submit" form="assign-form" class="btn" id="assign-save">' + (complaint.departmentId ? 'Reassign' : 'Assign complaint') + '</button>',
       });
 
       var deptSelect = document.getElementById('assign-dept');
-      var staffSelect = document.getElementById('assign-staff');
-
-      function paintStaff() {
-        var list = staff.filter(function (person) { return person.departmentId === deptSelect.value; });
-        staffSelect.innerHTML = list.length
-          ? list.map(function (person) {
-            return '<option value="' + esc(person.id) + '"' + (complaint.assignedStaffId === person.id ? ' selected' : '') + '>' + esc(person.name) + '</option>';
-          }).join('')
-          : '<option value="">No staff in this department</option>';
-      }
-
-      deptSelect.addEventListener('change', paintStaff);
-      paintStaff();
 
       dialog.querySelector('#assign-form').addEventListener('submit', async function (event) {
         event.preventDefault();
         var department = departments.find(function (row) { return row.id === deptSelect.value; });
-        var person = staff.find(function (row) { return row.id === staffSelect.value; });
-        if (!person) return PP.formError(event.currentTarget, 'Choose a staff member in the selected department.');
+        if (!department) return PP.formError(event.currentTarget, 'Choose a department.');
         var button = document.getElementById('assign-save');
         setBusy(button, true, 'Assigning…');
         try {
-          await PP.assignComplaint(complaint, department, person, state.profile, document.getElementById('assign-note').value.trim());
+          await PP.assignComplaint(complaint, department, state.profile, document.getElementById('assign-note').value.trim());
           dialog.close();
-          PP.toast('Assigned to ' + person.name + ' · ' + department.name + '.');
+          PP.toast('Assigned to ' + department.name + '.');
           if (onDone) onDone();
         } catch (error) {
           PP.formError(event.currentTarget, PP.friendlyError(error));

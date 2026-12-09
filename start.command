@@ -9,4 +9,4 @@ echo "Keep this window open. Press Ctrl + C to stop."
 echo ""
 
 (sleep 1; open "http://localhost:$PORT") &
-exec python3 -m http.server "$PORT"
+exec python3 serve.py "$PORT"

@@ -41,14 +41,12 @@
             <a class="btn btn-outline btn-lg" href="login.html?role=admin">Admin login</a>
           </div>
           <div class="hero-mini">
-            <span>Staff?</span> <a href="login.html?role=staff">Sign in here</a>
-            <span>·</span>
             <span>New student?</span> <a href="register.html">Create an account</a>
           </div>
           <div class="hero-stats">
             <div><div class="num">5</div><div class="lbl">tracked stages</div></div>
             <div><div class="num">100%</div><div class="lbl">student-verified closure</div></div>
-            <div><div class="num">3</div><div class="lbl">role-based dashboards</div></div>
+            <div><div class="num">2</div><div class="lbl">role-based dashboards</div></div>
           </div>
         </div>
 
@@ -94,13 +92,13 @@
         <div class="section-head reveal">
           <div class="kicker">Built for accountability</div>
           <h2>A complaint platform that closes the loop honestly.</h2>
-          <p class="sub">Most systems let staff mark their own work done. ProofPoint puts the final word in the hands of the person who raised the issue.</p>
+          <p class="sub">Most systems let the people doing the work mark it done. ProofPoint puts the final word in the hands of the person who raised the issue.</p>
         </div>
         <div class="feature-grid">
           <div class="feature reveal">
             <div class="f-icon"><svg class="ic"><use href="assets/icons.svg#i-camera"></use></svg></div>
             <h3>Photo evidence, both ways</h3>
-            <p>Students attach photos of the problem. Staff attach photos after the fix — side by side.</p>
+            <p>Students attach photos of the problem. The department attaches photos after the fix — side by side.</p>
           </div>
           <div class="feature reveal">
             <div class="f-icon"><svg class="ic"><use href="assets/icons.svg#i-shield"></use></svg></div>
@@ -115,12 +113,12 @@
           <div class="feature reveal">
             <div class="f-icon"><svg class="ic"><use href="assets/icons.svg#i-building"></use></svg></div>
             <h3>Department routing</h3>
-            <p>Admins assign each complaint to the right department and a specific staff member.</p>
+            <p>Administrators route each complaint to the responsible department.</p>
           </div>
           <div class="feature reveal">
             <div class="f-icon"><svg class="ic"><use href="assets/icons.svg#i-bell"></use></svg></div>
             <h3>Notifications that matter</h3>
-            <p>Students hear when work starts or evidence arrives. Staff hear about reopenings.</p>
+            <p>Students hear when work starts or evidence arrives. Reopenings surface immediately for administrators.</p>
           </div>
           <div class="feature reveal">
             <div class="f-icon"><svg class="ic"><use href="assets/icons.svg#i-chart"></use></svg></div>
@@ -140,9 +138,9 @@
         </div>
         <div class="steps">
           <div class="step-card reveal"><div class="n">1</div><h3>Report</h3><p>Title, category, location and photos. A ticket ID is issued immediately.</p></div>
-          <div class="step-card reveal"><div class="n">2</div><h3>Get assigned</h3><p>An administrator routes it to the responsible department and staff member.</p></div>
-          <div class="step-card reveal"><div class="n">3</div><h3>Work in progress</h3><p>Staff post updates so the student can follow the repair without asking.</p></div>
-          <div class="step-card reveal"><div class="n">4</div><h3>Verify</h3><p>Staff submit a description and after photos. The student compares them.</p></div>
+          <div class="step-card reveal"><div class="n">2</div><h3>Get assigned</h3><p>An administrator routes it to the responsible department.</p></div>
+          <div class="step-card reveal"><div class="n">3</div><h3>Work in progress</h3><p>The department posts updates so the student can follow the repair without asking.</p></div>
+          <div class="step-card reveal"><div class="n">4</div><h3>Verify</h3><p>The department submits a description and after photos. The student compares them.</p></div>
           <div class="step-card reveal"><div class="n">5</div><h3>Close or reopen</h3><p>Confirm fixed, or reject with a reason and the complaint goes back to work.</p></div>
         </div>
       </div>
@@ -153,12 +151,12 @@
         <div class="verify-band reveal">
           <div>
             <div class="kicker">The verification mechanism</div>
-            <h2>Staff can submit proof. Only the student can close it.</h2>
+            <h2>The fix can be proven. Only the student can close it.</h2>
             <p class="sub" style="margin-top:12px">The rule lives in the database security rules, not in a hidden button. Even a modified client cannot mark a complaint verified.</p>
             <div class="verify-list">
               <div class="verify-item"><span class="vi"><svg class="ic"><use href="assets/icons.svg#i-camera"></use></svg></span><span>Original complaint photos stay beside the resolution evidence.</span></div>
               <div class="verify-item"><span class="vi"><svg class="ic"><use href="assets/icons.svg#i-shield"></use></svg></span><span>Both photos must exist before the student is asked to decide.</span></div>
-              <div class="verify-item"><span class="vi"><svg class="ic"><use href="assets/icons.svg#i-refresh"></use></svg></span><span>Rejecting requires a reason, reopens the complaint and notifies staff.</span></div>
+              <div class="verify-item"><span class="vi"><svg class="ic"><use href="assets/icons.svg#i-refresh"></use></svg></span><span>Rejecting requires a reason, reopens the complaint and alerts administrators.</span></div>
             </div>
           </div>
           <div class="verify-panel">
@@ -167,7 +165,7 @@
             <div class="vp-row"><span>Repair underway</span><span class="st">In progress</span></div>
             <div class="vp-row highlight"><span><strong>Student compares before &amp; after</strong></span><span class="st">Awaiting</span></div>
             <div class="vp-row"><span>Student confirms the fix</span><span class="st">Verified</span></div>
-            <div class="verify-note"><svg class="ic"><use href="assets/icons.svg#i-lock"></use></svg><span>Enforced by Firestore rules. Staff and admins cannot set “verified resolved”.</span></div>
+            <div class="verify-note"><svg class="ic"><use href="assets/icons.svg#i-lock"></use></svg><span>Enforced by Firestore rules. Administrators cannot set “verified resolved”.</span></div>
           </div>
         </div>
       </div>
@@ -178,7 +176,7 @@
         <div class="stats-band reveal">
           <div class="stat-block"><div class="num">5</div><div class="lbl">workflow stages from report to verified resolution</div></div>
           <div class="stat-block"><div class="num">100%</div><div class="lbl">of closures require the reporting student’s confirmation</div></div>
-          <div class="stat-block"><div class="num">3</div><div class="lbl">protected dashboards for students, staff and administrators</div></div>
+          <div class="stat-block"><div class="num">2</div><div class="lbl">protected dashboards for students and administrators</div></div>
         </div>
       </div>
     </section>
